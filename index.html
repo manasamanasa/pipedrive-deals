@@ -4,92 +4,157 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Pipedrive — Analyse deals</title>
+<link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap" rel="stylesheet">
 <style>
+  :root {
+    --carbone: #141414;
+    --ardoise: #373B4D;
+    --horizon: #84AEFF;
+    --brume:   #D2DEEE;
+    --ecume:   #F9FBFD;
+    --vanille: #FFF0B5;
+    --white:   #FFFFFF;
+    --green:   #2E7D32;
+    --green-bg:#E6F4EA;
+    --red:     #C0392B;
+    --red-bg:  #FDECEA;
+    --blue:    #3461F0;
+    --blue-bg: #EFF4FF;
+  }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: Inter, system-ui, sans-serif; background: #f4f4f5; min-height: 100vh; padding: 40px 20px; }
-  .card { background: #fff; border-radius: 12px; padding: 28px; max-width: 1000px; margin: 0 auto; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
-  h1 { font-size: 20px; color: #111; margin-bottom: 4px; }
-  .sub { font-size: 13px; color: #888; margin-bottom: 20px; }
-  label { font-size: 13px; color: #555; display: block; margin-bottom: 6px; }
-  input[type=password], textarea { width: 100%; padding: 10px 12px; border: 1px solid #ddd; border-radius: 8px; font-family: monospace; font-size: 12px; outline: none; margin-bottom: 14px; }
-  input[type=password]:focus, textarea:focus { border-color: #f96a2f; }
-  textarea { height: 110px; resize: vertical; }
-  .row { display: flex; gap: 10px; align-items: center; }
-  button { padding: 10px 24px; background: #f96a2f; color: #fff; border: none; border-radius: 8px; font-weight: 700; font-size: 14px; cursor: pointer; }
-  button:disabled { background: #ccc; cursor: default; }
-  #status { font-size: 13px; color: #888; }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 28px; }
-  th { padding: 10px 12px; text-align: left; border-bottom: 2px solid #eee; color: #555; font-weight: 600; background: #fafafa; }
-  td { padding: 10px 12px; border-bottom: 1px solid #f0f0f0; vertical-align: top; }
-  tr:hover td { background: #fdf6f3; }
-  .badge { display: inline-block; padding: 2px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; }
-  .lost { background: #fdecea; color: #c0392b; }
-  .won  { background: #e6f4ea; color: #2e7d32; }
-  .open { background: #e8f0fe; color: #1a73e8; }
-  .err  { color: #c0392b; font-style: italic; }
-  a.deal-link { color: #f96a2f; text-decoration: none; font-weight: 500; }
-  a.deal-link:hover { text-decoration: underline; }
-  .empty { color: #bbb; font-style: italic; }
-  .note-item { font-size: 12px; color: #555; margin-bottom: 4px; line-height: 1.4; }
-  .note-item::before { content: "• "; color: #f96a2f; }
+  body { font-family: 'Satoshi', system-ui, sans-serif; background: var(--ecume); min-height: 100vh; padding: 48px 24px; color: var(--ardoise); }
+  .card { background: var(--white); border-radius: 16px; padding: 36px; max-width: 860px; margin: 0 auto; border: 1px solid var(--brume); }
+  .header { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .dot { width: 10px; height: 10px; background: var(--horizon); border-radius: 50%; }
+  h1 { font-weight: 700; font-size: 22px; color: var(--carbone); letter-spacing: -0.3px; }
+  .sub { font-size: 13px; color: #8891A5; margin-bottom: 28px; margin-left: 20px; }
+  label { font-size: 11px; font-weight: 500; color: var(--ardoise); text-transform: uppercase; letter-spacing: 0.7px; display: block; margin-bottom: 6px; }
+  input, textarea { width: 100%; padding: 11px 14px; border: 1.5px solid var(--brume); border-radius: 10px; font-family: 'Satoshi', monospace; font-size: 13px; color: var(--carbone); background: var(--ecume); outline: none; margin-bottom: 18px; transition: border-color .15s; }
+  input:focus, textarea:focus { border-color: var(--horizon); background: var(--white); }
+  textarea { height: 100px; resize: vertical; }
+  .row { display: flex; gap: 12px; align-items: center; }
+  button { padding: 11px 28px; background: var(--carbone); color: var(--white); border: none; border-radius: 10px; font-family: 'Satoshi', sans-serif; font-weight: 700; font-size: 14px; cursor: pointer; transition: background .15s, transform .1s; }
+  button:hover:not(:disabled) { background: var(--ardoise); transform: translateY(-1px); }
+  button:disabled { background: var(--brume); color: #8891A5; cursor: default; transform: none; }
+  #status { font-size: 13px; color: var(--horizon); font-weight: 500; }
+  .deals { margin-top: 32px; display: flex; flex-direction: column; gap: 20px; }
+  .deal-card { border: 1.5px solid var(--brume); border-radius: 14px; overflow: hidden; }
+  .deal-header { padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--brume); }
+  .deal-title { font-weight: 700; font-size: 16px; color: var(--carbone); text-decoration: none; }
+  .deal-title:hover { color: var(--horizon); }
+  .deal-meta { font-size: 12px; color: #8891A5; margin-top: 2px; }
+  .badge { display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: 11px; font-weight: 700; letter-spacing: 0.3px; white-space: nowrap; }
+  .badge-won  { background: var(--green-bg); color: var(--green); }
+  .badge-lost { background: var(--red-bg);   color: var(--red); }
+  .badge-open { background: var(--blue-bg);  color: var(--blue); }
+  .deal-body { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+  .info-row { display: flex; gap: 10px; align-items: flex-start; }
+  .info-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.7px; color: #8891A5; min-width: 150px; padding-top: 1px; }
+  .info-value { font-size: 14px; color: var(--carbone); line-height: 1.5; }
+  .rappel-oui { color: var(--green); font-weight: 700; }
+  .rappel-non { color: var(--red);   font-weight: 700; }
+  .proba-bar { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
+  .bar-bg { flex: 1; height: 8px; background: var(--brume); border-radius: 4px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 4px; background: var(--horizon); transition: width .4s; }
+  .proba-label { font-size: 13px; font-weight: 700; color: var(--carbone); min-width: 36px; text-align: right; }
+  .next-step { background: var(--ecume); border: 1px solid var(--brume); border-radius: 10px; padding: 14px 16px; font-size: 13px; color: var(--ardoise); line-height: 1.6; border-left: 3px solid var(--horizon); }
+  .error-card { background: var(--red-bg); border: 1.5px solid #f5c6c2; border-radius: 14px; padding: 16px 20px; color: var(--red); font-size: 13px; }
+  .loading-card { border: 1.5px dashed var(--brume); border-radius: 14px; padding: 20px; text-align: center; color: #8891A5; font-size: 13px; }
 </style>
 </head>
 <body>
 <div class="card">
-  <h1>Analyse deals Pipedrive</h1>
-  <p class="sub">Colle tes URLs de deals Pipedrive (une par ligne).</p>
-  <label>Clé API Pipedrive</label>
-  <input type="password" id="token" value="6bc656bc35c8c405ea112286f910ed3112abe07b" placeholder="api_token...">
+  <div class="header"><div class="dot"></div><h1>Analyse deals Pipedrive</h1></div>
+  <p class="sub">Une URL par ligne — fonctionne si tu es connecté à Pipedrive dans ce navigateur</p>
+  <label>Clé API</label>
+  <input type="password" id="token" value="6bc656bc35c8c405ea112286f910ed3112abe07b">
   <label>URLs de deals</label>
   <textarea id="urls" placeholder="https://yavin-da295b.pipedrive.com/deal/156078"></textarea>
   <div class="row">
     <button id="btn" onclick="analyze()">Analyser</button>
     <span id="status"></span>
   </div>
-  <div id="results"></div>
+  <div id="deals" class="deals"></div>
 </div>
 <script>
+const AI_SYSTEM = "Tu es un assistant commercial expert en vente de terminaux de paiement Yavin. Reponds UNIQUEMENT en JSON valide, sans markdown, sans explication.";
 function extractId(url) { const m = url.match(/\/deal\/(\d+)/); return m ? m[1] : null; }
-function stripHtml(html) { return html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); }
+function stripHtml(h) { return h.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim(); }
 function isTemplate(t) { return t.includes('Note de synth') || t.includes('Pains identifi') || t.includes('Logiciel de caisse'); }
+function fmt(dt) { if (!dt) return '—'; const d = new Date(dt); return d.toLocaleDateString('fr-FR',{day:'2-digit',month:'long',year:'numeric'}); }
 async function apiFetch(path, token) {
-  const r = await fetch('https://api.pipedrive.com/v1' + path + '?api_token=' + token + '&limit=50');
+  const r = await fetch('https://api.pipedrive.com/v1'+path+'?api_token='+token+'&limit=50');
   const d = await r.json(); return d.success ? d.data : [];
+}
+async function askClaude(prompt) {
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ model:'claude-sonnet-4-20250514', max_tokens:1000, system:AI_SYSTEM, messages:[{role:'user',content:prompt}] })
+  });
+  const data = await res.json();
+  const text = data.content?.map(b=>b.text||'').join('')||'{}';
+  return JSON.parse(text.replace(/```json|```/g,'').trim());
+}
+function renderDeal(container, r) {
+  const card = document.createElement('div');
+  card.className = 'deal-card';
+  if (r.error) { card.className='error-card'; card.textContent='⚠ '+r.error; container.appendChild(card); return; }
+  const badgeClass = {won:'badge-won',lost:'badge-lost',open:'badge-open'}[r.status]||'badge-open';
+  const badgeLabel = {won:'Gagné ✓',lost:'Perdu ✗',open:'En cours'}[r.status]||r.status;
+  let bodyHtml = '';
+  if (r.status==='won') {
+    bodyHtml = '<div class="info-row"><div class="info-label">📅 Date du succès</div><div class="info-value">'+fmt(r.won_time)+'</div></div>'
+             + '<div class="info-row"><div class="info-label">🏆 Raison du succès</div><div class="info-value">'+(r.ai?.raison_succes||'—')+'</div></div>';
+  } else if (r.status==='lost') {
+    const rc = r.ai?.rappeler==='oui'?'rappel-oui':'rappel-non';
+    const ri = r.ai?.rappeler==='oui'?'✅ Oui':'❌ Non';
+    bodyHtml = '<div class="info-row"><div class="info-label">📅 Date de perte</div><div class="info-value">'+fmt(r.lost_time)+'</div></div>'
+             + '<div class="info-row"><div class="info-label">❌ Raison échec</div><div class="info-value">'+(r.lost_reason||r.ai?.raison_echec||'—')+'</div></div>'
+             + '<div class="info-row"><div class="info-label">📞 Faut-il rappeler ?</div><div class="info-value '+rc+'">'+ri+'</div></div>'
+             + (r.ai?.justification?'<div class="info-row"><div class="info-label">💬 Justification</div><div class="info-value">'+r.ai.justification+'</div></div>':'');
+  } else {
+    const proba = r.ai?.probabilite||0;
+    bodyHtml = '<div class="info-row"><div class="info-label">📊 Probabilité</div><div class="info-value" style="flex:1"><div class="proba-bar"><div class="bar-bg"><div class="bar-fill" style="width:'+proba+'%"></div></div><div class="proba-label">'+proba+'%</div></div></div></div>'
+             + '<div class="info-row"><div class="info-label">🎯 Prochaine étape</div><div class="info-value"><div class="next-step">'+(r.ai?.prochaine_etape||'—')+'</div></div></div>';
+  }
+  card.innerHTML = '<div class="deal-header"><div><a class="deal-title" href="'+r.url+'" target="_blank">'+r.title+'</a><div class="deal-meta">#'+r.id+' · '+r.owner+'</div></div><span class="badge '+badgeClass+'">'+badgeLabel+'</span></div><div class="deal-body">'+bodyHtml+'</div>';
+  container.appendChild(card);
 }
 async function analyze() {
   const token = document.getElementById('token').value.trim();
-  const urls = document.getElementById('urls').value.trim().split('\n').map(u => u.trim()).filter(Boolean);
-  if (!urls.length || !token) return;
-  const btn = document.getElementById('btn');
-  const status = document.getElementById('status');
-  btn.disabled = true;
-  document.getElementById('results').innerHTML = '';
-  const rows = [];
+  const urls = document.getElementById('urls').value.trim().split('\n').map(u=>u.trim()).filter(Boolean);
+  if (!urls.length||!token) return;
+  const btn=document.getElementById('btn'), st=document.getElementById('status'), container=document.getElementById('deals');
+  btn.disabled=true; container.innerHTML='';
   for (const url of urls) {
     const id = extractId(url);
-    if (!id) { rows.push({ url, error: 'URL invalide' }); continue; }
-    status.textContent = 'Chargement #' + id + '...';
+    if (!id) { const d=document.createElement('div'); d.className='error-card'; d.textContent='URL invalide : '+url; container.appendChild(d); continue; }
+    const placeholder=document.createElement('div'); placeholder.className='loading-card'; placeholder.textContent='⏳ Chargement deal #'+id+'…'; container.appendChild(placeholder);
+    st.textContent='Analyse #'+id+'…';
     try {
-      const [dr, notes] = await Promise.all([
-        fetch('https://api.pipedrive.com/v1/deals/' + id + '?api_token=' + token).then(r => r.json()),
-        apiFetch('/deals/' + id + '/notes', token)
+      const [dr,notes] = await Promise.all([
+        fetch('https://api.pipedrive.com/v1/deals/'+id+'?api_token='+token).then(r=>r.json()),
+        apiFetch('/deals/'+id+'/notes',token)
       ]);
-      if (!dr.success) throw new Error(dr.error || 'Erreur API');
-      const d = dr.data;
-      const cleanNotes = notes.map(n => stripHtml(n.content)).filter(t => t.length > 3 && !isTemplate(t));
-      rows.push({ id, url, title: d.title, owner: d.owner_name, status: d.status, lost_reason: d.lost_reason, notes: cleanNotes });
-    } catch(e) { rows.push({ id, url, error: e.message }); }
+      if (!dr.success) throw new Error(dr.error||'Erreur API');
+      const d=dr.data;
+      const cleanNotes=notes.map(n=>stripHtml(n.content)).filter(t=>t.length>3&&!isTemplate(t)).join('\n');
+      let prompt='';
+      if (d.status==='won') prompt='Deal Pipedrive gagné. Titre: "'+d.title+'". Notes: "'+cleanNotes+'". Retourne: {"raison_succes": "..."}';
+      else if (d.status==='lost') prompt='Deal Pipedrive perdu. Titre: "'+d.title+'". Raison Pipedrive: "'+(d.lost_reason||'')+'". Notes: "'+cleanNotes+'". Reponds: {"raison_echec":"résumé clair","rappeler":"oui ou non","justification":"1-2 phrases"}';
+      else prompt='Deal Pipedrive en cours. Titre: "'+d.title+'". Owner: "'+d.owner_name+'". Notes: "'+cleanNotes+'". Reponds: {"probabilite": nombre 0-100,"prochaine_etape":"action concrète 1-2 phrases"}';
+      const ai = await askClaude(prompt);
+      const result={id,url,title:d.title,owner:d.owner_name,status:d.status,lost_reason:d.lost_reason,won_time:d.won_time,lost_time:d.lost_time,ai};
+      const newCard=document.createElement('div');
+      container.replaceChild(newCard,placeholder);
+      renderDeal(container,result);
+      container.removeChild(newCard);
+    } catch(e) {
+      const err=document.createElement('div'); err.className='error-card'; err.textContent='⚠ '+e.message+' — deal #'+id;
+      container.replaceChild(err,placeholder);
+    }
   }
-  status.textContent = '';
-  btn.disabled = false;
-  const label = s => ({ lost: 'Perdu', won: 'Gagné', open: 'Ouvert' }[s] || s);
-  let html = '<table><thead><tr><th>Deal</th><th>Owner</th><th>Statut</th><th>Raison d\'échec</th><th>Notes clés</th></tr></thead><tbody>';
-  for (const r of rows) {
-    if (r.error) { html += '<tr><td colspan="5" class="err">⚠ ' + r.error + '</td></tr>'; continue; }
-    html += '<tr><td><a class="deal-link" href="' + r.url + '" target="_blank">' + r.title + '</a><br><span style="color:#bbb;font-size:11px">#' + r.id + '</span></td><td>' + r.owner + '</td><td><span class="badge ' + r.status + '">' + label(r.status) + '</span></td><td>' + (r.lost_reason || '<span class="empty">Non renseigné</span>') + '</td><td>' + (r.notes.length ? r.notes.map(n => '<div class="note-item">' + n.substring(0,140) + '</div>').join('') : '<span class="empty">—</span>') + '</td></tr>';
-  }
-  html += '</tbody></table>';
-  document.getElementById('results').innerHTML = html;
+  st.textContent=''; btn.disabled=false;
 }
 </script>
 </body>
