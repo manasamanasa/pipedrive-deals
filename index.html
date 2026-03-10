@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pipedrive — Analyse deals</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Inter, system-ui, sans-serif; background: #f4f4f5; min-height: 100vh; padding: 40px 20px; }
+  .card { background: #fff; border-radius: 12px; padding: 28px; max-width: 1000px; margin: 0 auto; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  h1 { font-size: 20px; color: #111; margin-bottom: 4px; }
+  .sub { font-size: 13px; color: #888; margin-bottom: 20px; }
+  label { font-size: 13px; color: #555; display: block; margin-bottom: 6px; }
+  input[type=password], textarea { width: 100%; padding: 10px 12px; border: 1px solid #ddd; border-radius: 8px; font-family: monospace; font-size: 12px; outline: none; margin-bottom: 14px; }
+  input[type=password]:focus, textarea:focus { border-color: #f96a2f; }
+  textarea { height: 110px; resize: vertical; }
+  .row { display: flex; gap: 10px; align-items: center; }
+  button { padding: 10px 24px; background: #f96a2f; color: #fff; border: none; border-radius: 8px; font-weight: 700; font-size: 14px; cursor: pointer; }
+  button:disabled { background: #ccc; cursor: default; }
+  #status { font-size: 13px; color: #888; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 28px; }
+  th { padding: 10px 12px; text-align: left; border-bottom: 2px solid #eee; color: #555; font-weight: 600; background: #fafafa; }
+  td { padding: 10px 12px; border-bottom: 1px solid #f0f0f0; vertical-align: top; }
+  tr:hover td { background: #fdf6f3; }
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; }
+  .lost { background: #fdecea; color: #c0392b; }
+  .won  { background: #e6f4ea; color: #2e7d32; }
+  .open { background: #e8f0fe; color: #1a73e8; }
+  .err  { color: #c0392b; font-style: italic; }
+  a.deal-link { color: #f96a2f; text-decoration: none; font-weight: 500; }
+  a.deal-link:hover { text-decoration: underline; }
+  .empty { color: #bbb; font-style: italic; }
+  .note-item { font-size: 12px; color: #555; margin-bottom: 4px; line-height: 1.4; }
+  .note-item::before { content: "• "; color: #f96a2f; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Analyse deals Pipedrive</h1>
+  <p class="sub">Colle tes URLs de deals Pipedrive (une par ligne).</p>
+  <label>Clé API Pipedrive</label>
+  <input type="password" id="token" value="6bc656bc35c8c405ea112286f910ed3112abe07b" placeholder="api_token...">
+  <label>URLs de deals</label>
+  <textarea id="urls" placeholder="https://yavin-da295b.pipedrive.com/deal/156078"></textarea>
+  <div class="row">
+    <button id="btn" onclick="analyze()">Analyser</button>
+    <span id="status"></span>
+  </div>
+  <div id="results"></div>
+</div>
+<script>
+function extractId(url) { const m = url.match(/\/deal\/(\d+)/); return m ? m[1] : null; }
+function stripHtml(html) { return html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); }
+function isTemplate(t) { return t.includes('Note de synth') || t.includes('Pains identifi') || t.includes('Logiciel de caisse'); }
+async function apiFetch(path, token) {
+  const r = await fetch('https://api.pipedrive.com/v1' + path + '?api_token=' + token + '&limit=50');
+  const d = await r.json(); return d.success ? d.data : [];
+}
+async function analyze() {
+  const token = document.getElementById('token').value.trim();
+  const urls = document.getElementById('urls').value.trim().split('\n').map(u => u.trim()).filter(Boolean);
+  if (!urls.length || !token) return;
+  const btn = document.getElementById('btn');
+  const status = document.getElementById('status');
+  btn.disabled = true;
+  document.getElementById('results').innerHTML = '';
+  const rows = [];
+  for (const url of urls) {
+    const id = extractId(url);
+    if (!id) { rows.push({ url, error: 'URL invalide' }); continue; }
+    status.textContent = 'Chargement #' + id + '...';
+    try {
+      const [dr, notes] = await Promise.all([
+        fetch('https://api.pipedrive.com/v1/deals/' + id + '?api_token=' + token).then(r => r.json()),
+        apiFetch('/deals/' + id + '/notes', token)
+      ]);
+      if (!dr.success) throw new Error(dr.error || 'Erreur API');
+      const d = dr.data;
+      const cleanNotes = notes.map(n => stripHtml(n.content)).filter(t => t.length > 3 && !isTemplate(t));
+      rows.push({ id, url, title: d.title, owner: d.owner_name, status: d.status, lost_reason: d.lost_reason, notes: cleanNotes });
+    } catch(e) { rows.push({ id, url, error: e.message }); }
+  }
+  status.textContent = '';
+  btn.disabled = false;
+  const label = s => ({ lost: 'Perdu', won: 'Gagné', open: 'Ouvert' }[s] || s);
+  let html = '<table><thead><tr><th>Deal</th><th>Owner</th><th>Statut</th><th>Raison d\'échec</th><th>Notes clés</th></tr></thead><tbody>';
+  for (const r of rows) {
+    if (r.error) { html += '<tr><td colspan="5" class="err">⚠ ' + r.error + '</td></tr>'; continue; }
+    html += '<tr><td><a class="deal-link" href="' + r.url + '" target="_blank">' + r.title + '</a><br><span style="color:#bbb;font-size:11px">#' + r.id + '</span></td><td>' + r.owner + '</td><td><span class="badge ' + r.status + '">' + label(r.status) + '</span></td><td>' + (r.lost_reason || '<span class="empty">Non renseigné</span>') + '</td><td>' + (r.notes.length ? r.notes.map(n => '<div class="note-item">' + n.substring(0,140) + '</div>').join('') : '<span class="empty">—</span>') + '</td></tr>';
+  }
+  html += '</tbody></table>';
+  document.getElementById('results').innerHTML = html;
+}
+</script>
+</body>
+</html>
